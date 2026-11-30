@@ -484,3 +484,51 @@ def test_sec_balance_sheet_and_capex_drive_deterministic_fcf_liquidity_and_lever
     assert calcs["free_cash_flow"].value == pytest.approx(1000)
     assert calcs["current_ratio"].value == pytest.approx(1.5)
     assert calcs["debt_to_equity"].value == pytest.approx(0.5)
+
+
+def test_interest_coverage_skips_stale_non_overlapping_interest_expense():
+    from app.contracts.market import FinancialFact, Stock
+
+    def make_fact(field, start, end, val):
+        return FinancialFact(
+            evidence_id=f"ev-{field}-{end}",
+            symbol="AAPL",
+            field=field,
+            value=val,
+            unit="USD",
+            currency="USD",
+            period=f"{start}..{end}",
+            period_start=start,
+            period_end=end,
+            source_name="SEC EDGAR",
+            source_url="https://data.sec.gov/",
+            published_at=datetime(2026, 11, 3, tzinfo=UTC),
+            fetched_at=datetime(2026, 11, 30, tzinfo=UTC),
+            statement="income",
+        )
+
+    stale_only = Stock(
+        symbol="AAPL",
+        name="Apple Inc.",
+        mode="live",
+        profile="Test",
+        facts=[
+            make_fact("operating_income", "2025-09-28", "2026-09-26", 1500.0),
+            make_fact("interest_expense", "2022-09-25", "2023-09-30", 50.0),
+        ],
+    )
+    assert "interest_coverage" not in {c.metric for c in build_calculations(stale_only)}
+
+    matched = Stock(
+        symbol="AAPL",
+        name="Apple Inc.",
+        mode="live",
+        profile="Test",
+        facts=[
+            make_fact("operating_income", "2025-09-28", "2026-09-26", 1500.0),
+            make_fact("interest_expense", "2022-09-25", "2023-09-30", 50.0),
+            make_fact("interest_expense", "2025-09-28", "2026-09-26", 100.0),
+        ],
+    )
+    calcs = {c.metric: c for c in build_calculations(matched)}
+    assert calcs["interest_coverage"].value == pytest.approx(15.0)
