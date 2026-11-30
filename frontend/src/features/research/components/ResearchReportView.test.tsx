@@ -30,6 +30,10 @@ const SAMPLE_REPORT = `# AAPL — Research Brief
 | Revenue YoY Growth | **15.06%** | [calc-rev123](#ref-calc-rev123) |
 | Net Profit Margin | **27.60%** | [calc-pm456](#ref-calc-pm456) |
 
+## Warnings & context notes
+
+- **Price-to-earnings ratio has no peer or forward benchmark:** There is no competitor yardstick in this run.
+
 ## Deterministic calculations
 
 | Metric | Value | Unit | References |
@@ -59,9 +63,17 @@ describe('ResearchReportView', () => {
     expect(screen.getByText('Revenue YoY Growth')).toBeInTheDocument();
     expect(screen.getByText('27.60%')).toBeInTheDocument();
 
-    // Audit tables and Data gaps start collapsed so the main brief stays compact and scannable.
+    // Audit tables, Warnings, and Data gaps start collapsed so the main brief stays compact and scannable.
     expect(screen.queryByText('SEC EDGAR ↗')).not.toBeInTheDocument();
     expect(screen.queryByText('No licensed analyst consensus is captured.')).not.toBeInTheDocument();
+    expect(screen.queryByText('There is no competitor yardstick in this run.')).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Warnings' })).toBeInTheDocument();
+    const warningsToggle = screen.getByRole('button', { name: /Warnings & context notes 1 note/i });
+    expect(warningsToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(warningsToggle);
+    expect(warningsToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/There is no competitor yardstick in this run\./)).toBeInTheDocument();
 
     const dataGapsToggle = screen.getByRole('button', { name: /Data gaps 1 note/i });
     expect(dataGapsToggle).toHaveAttribute('aria-expanded', 'false');

@@ -1839,3 +1839,22 @@ footer {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
+.report-warning-section {
+  border-color: #6b532c;
+  background: #1a1711;
+}
+.report-warning-section .report-audit-toggle {
+  background: #231d13;
+  color: #f3dfb6;
+}
+.report-warning-section .report-audit-toggle:hover {
+  background: #2b2316;
+}
+.report-warning-section .report-audit-count {
+  background: #3a2d18;
+  color: #f0cf8c;
+}
+.report-warning-list li {
+  color: #e2d1ae;
+}
