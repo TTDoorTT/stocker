@@ -574,3 +574,17 @@ def test_sec_extracts_short_term_debt_and_debt_maturity_schedule_facts():
     assert by_field["debt_maturity_next_12m"].value == 9991000000
     assert by_field["debt_maturity_after_year_five"].value == 45506000000
     assert all(fact.statement == "balance" and fact.period_start is None for fact in facts)
+
+
+def test_finnhub_quote_staleness_handles_weekends_and_long_weekends():
+    from app.modules.market_data.providers.finnhub import _is_quote_stale
+
+    friday_close = datetime(2026, 11, 27, 21, 0, tzinfo=UTC)
+    assert _is_quote_stale(friday_close, datetime(2026, 11, 28, 12, 0, tzinfo=UTC)) is False
+    assert _is_quote_stale(friday_close, datetime(2026, 11, 30, 4, 59, tzinfo=UTC)) is False
+    # 3-day holiday weekend: Friday close checked Tuesday 15:00 UTC has only ~18 weekday hours.
+    assert _is_quote_stale(friday_close, datetime(2026, 12, 1, 15, 0, tzinfo=UTC)) is False
+
+    monday_close = datetime(2026, 11, 23, 21, 0, tzinfo=UTC)
+    assert _is_quote_stale(monday_close, datetime(2026, 11, 26, 0, 0, tzinfo=UTC)) is True
+    assert _is_quote_stale(friday_close, datetime(2026, 12, 3, 22, 0, tzinfo=UTC)) is True

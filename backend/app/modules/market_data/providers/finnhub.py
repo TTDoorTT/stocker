@@ -12,6 +12,24 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+def _is_quote_stale(timestamp: datetime, reference: datetime) -> bool:
+    """Treat weekend and long-weekend closing quotes as fresh; flag quotes older than two business days."""
+    age_seconds = (reference - timestamp).total_seconds()
+    if age_seconds <= 86400:
+        return False
+    if age_seconds > 5 * 86400:
+        return True
+    weekday_seconds = 0.0
+    cursor = timestamp
+    while cursor < reference:
+        next_midnight = datetime(cursor.year, cursor.month, cursor.day, tzinfo=UTC) + timedelta(days=1)
+        segment_end = min(reference, next_midnight)
+        if cursor.weekday() < 5:
+            weekday_seconds += (segment_end - cursor).total_seconds()
+        cursor = segment_end
+    return weekday_seconds > 48 * 3600
+
+
 class FinnhubProvider:
     def __init__(self, settings: Settings, http: ProviderHTTP):
         self.settings = settings
@@ -41,7 +59,7 @@ class FinnhubProvider:
                 timestamp=timestamp,
                 source_name="Finnhub",
                 source_url="https://finnhub.io/docs/api/quote",
-                stale=(now() - timestamp).total_seconds() > 86400,
+                stale=_is_quote_stale(timestamp, now()),
                 delayed=True,
                 evidence_id=evidence_id(symbol, "price", quote["t"]),
                 fetched_at=response.fetched_at,
