@@ -139,28 +139,30 @@ def build_calculations(stock: Stock) -> list[Calculation]:
         )
     interest_expenses = by_field.get("interest_expense", [])
     if op_incomes and interest_expenses:
-        op_income, int_exp = op_incomes[0], interest_expenses[0]
-        valid = comparable(op_income, int_exp) and int_exp.value > 0
-        ic_value = (
-            (op_income.value / int_exp.value) if valid and isfinite(op_income.value / int_exp.value) else None
-        )
-        result.append(
-            _calculation(
-                "interest_coverage",
-                ic_value,
-                "ratio",
-                [op_income.evidence_id, int_exp.evidence_id],
-                {
-                    "operating_income": op_income.value,
-                    "interest_expense": int_exp.value,
-                    "period": op_income.period,
-                    "currency": op_income.currency,
-                },
-                None
-                if ic_value is not None
-                else "Period/unit/currency mismatch or nonpositive interest expense",
+        op_income = op_incomes[0]
+        matched_int = next((ie for ie in interest_expenses if comparable(op_income, ie)), None)
+        if matched_int is not None:
+            valid = matched_int.value > 0
+            ic_value = (
+                (op_income.value / matched_int.value)
+                if valid and isfinite(op_income.value / matched_int.value)
+                else None
             )
-        )
+            result.append(
+                _calculation(
+                    "interest_coverage",
+                    ic_value,
+                    "ratio",
+                    [op_income.evidence_id, matched_int.evidence_id],
+                    {
+                        "operating_income": op_income.value,
+                        "interest_expense": matched_int.value,
+                        "period": op_income.period,
+                        "currency": op_income.currency,
+                    },
+                    None if ic_value is not None else "Nonpositive interest expense",
+                )
+            )
     cashflows, capexes = by_field.get("cashflow", []), by_field.get("capex", [])
     if cashflows and capexes:
         ocf, capex = cashflows[0], capexes[0]
