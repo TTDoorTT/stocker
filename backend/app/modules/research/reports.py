@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from math import isfinite
 
 METRIC_LABELS = {
@@ -135,6 +136,19 @@ def _select_report_gaps(run: dict, outputs: dict) -> list[str]:
     return sorted(set(run.get("gaps", [])))
 
 
+def _extract_tldr(report_output: dict) -> str:
+    """Return the dedicated TL;DR or fallback to the first two sentences of executive_summary."""
+    explicit = report_output.get("tldr")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    summary = str(report_output.get("executive_summary") or "").strip()
+    if not summary:
+        return ""
+    sentences = re.findall(r"[^.!?]+(?:[.!?]+|$)", summary)
+    concise = " ".join(s.strip() for s in sentences[:2] if s.strip()).strip()
+    return concise or summary
+
+
 def render_report(run, outputs):
     sections = {
         "profile": "Company profile",
@@ -167,6 +181,17 @@ def render_report(run, outputs):
             "> **SYNTHETIC FIXTURE DATA — deterministic model stub; not live AI research.**",
             "",
         ]
+
+    report_output = outputs.get("report")
+    if report_output:
+        tldr_text = _extract_tldr(report_output)
+        if tldr_text:
+            lines += [
+                "## TL;DR",
+                "",
+                f"> **TL;DR:** {tldr_text}",
+                "",
+            ]
 
     rendered_stages = (
         ("report",) if is_quick else ("report", "profile", "financials", "estimates", "valuation", "risk")

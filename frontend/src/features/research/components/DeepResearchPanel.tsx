@@ -43,6 +43,21 @@ function estimateLabel(runs: Run[], target: ResearchStrategy): { label: string; 
   return { label: `~${Math.max(1, Math.round(avg / 60))} min`, fromHistory: true };
 }
 
+function findLatestRunForMode(runs: Run[], symbol: string, target: ResearchStrategy): Run | null {
+  const upper = symbol.toUpperCase();
+  return (
+    runs.find((item) => item.symbol.toUpperCase() === upper && (item.strategy ?? 'multi') === target) ?? null
+  );
+}
+
+function upsertRun(list: Run[], updated: Run): Run[] {
+  const idx = list.findIndex((item) => item.run_id === updated.run_id);
+  if (idx === -1) return [updated, ...list];
+  const next = list.slice();
+  next[idx] = updated;
+  return next;
+}
+
 export function DeepResearchPanel({ symbol }: { symbol: string }) {
   const [run, setRun] = useState<Run | null>(null);
   const [recentRuns, setRecentRuns] = useState<Run[]>([]);
@@ -65,11 +80,13 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
         if (!active) return;
         setRecentRuns(list);
         const latest = list.find((item) => item.symbol.toUpperCase() === symbol.toUpperCase()) ?? null;
+        setStrategy(latest ? (latest.strategy ?? 'multi') : 'multi');
         setRun(latest);
       })
       .catch(() => {
         if (active) {
           setRecentRuns([]);
+          setStrategy('multi');
           setRun(null);
         }
       })
@@ -97,6 +114,7 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
         ]);
         if (!active) return;
         setRun(value);
+        setRecentRuns((prev) => upsertRun(prev, value));
         setEvents(log);
         setError('');
         if (['queued', 'running'].includes(value.status)) {
@@ -113,12 +131,20 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
     };
   }, [activeRunId]);
 
+  function handleStrategyChange(nextStrategy: ResearchStrategy) {
+    setStrategy(nextStrategy);
+    setError('');
+    setEvents([]);
+    setRun(findLatestRunForMode(recentRuns, symbol, nextStrategy));
+  }
+
   async function startRun() {
     setStarting(true);
     setError('');
     try {
       const created = await researchApi.runResearch(symbol, undefined, strategy);
       setRun(created);
+      setRecentRuns((prev) => upsertRun(prev, created));
       setEvents([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Research unavailable');
@@ -134,6 +160,7 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
     try {
       const updated = await researchApi.cancelRun(run.run_id);
       setRun(updated);
+      setRecentRuns((prev) => upsertRun(prev, updated));
       try {
         setEvents(await researchApi.events(run.run_id));
       } catch {
@@ -181,7 +208,7 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
             className="research-depth-select"
             value={strategy}
             disabled={isRunning || starting}
-            onChange={(event) => setStrategy(event.target.value as ResearchStrategy)}
+            onChange={(event) => handleStrategyChange(event.target.value as ResearchStrategy)}
           >
             <option value="multi">Deep Research (6-stage · {deepEstimate.label})</option>
             <option value="single">Quick Research (1-pass · {quickEstimate.label})</option>
@@ -209,8 +236,8 @@ export function DeepResearchPanel({ symbol }: { symbol: string }) {
         <Loading />
       ) : !run ? (
         <Empty>
-          No research run yet for {symbol}. Pick <strong>Deep Research</strong> ({deepEstimate.label}) or{' '}
-          <strong>Quick Research</strong> ({quickEstimate.label}) and click <strong>{runLabel}</strong>.
+          No {isQuickSelected ? 'Quick Research' : 'Deep Research'} run yet for {symbol} (
+          {selectedEstimate.label}). Click <strong>{runLabel}</strong> to start one.
         </Empty>
       ) : (
         <>

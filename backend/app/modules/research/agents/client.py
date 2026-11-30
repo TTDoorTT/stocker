@@ -295,7 +295,8 @@ class FixtureModel:
                 "disputes": [],
             },
             "report": {
-                "executive_summary": "Synthetic educational pipeline demonstration; not investment advice."
+                "tldr": "Synthetic fixture run showing **positive annual trends** alongside **unverified live valuation and consensus**.",
+                "executive_summary": "Synthetic educational pipeline demonstration; not investment advice.",
             },
         }
         return result | extras[stage]

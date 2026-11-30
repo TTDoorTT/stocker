@@ -12,6 +12,10 @@ const SAMPLE_REPORT = `# AAPL — Research Brief
 
 > Educational research only — not investment advice.
 
+## TL;DR
+
+> **TL;DR:** Constructive fundamentals backed by **strong margin expansion**, balanced against an **unbenchmarked annual multiple**. ([calc-rev123](#ref-calc-rev123))
+
 ## Executive summary
 
 > **Bottom line:** Apple shows **accelerating revenue growth** with **unbenchmarked valuation**.
@@ -94,6 +98,25 @@ describe('ResearchReportView', () => {
       'href',
       'https://www.sec.gov/example',
     );
+  });
+
+  it('renders framed TL;DR card with boxed highlights and hides duplicate TL;DR heading from body', () => {
+    render(<ResearchReportView markdown={SAMPLE_REPORT} />);
+
+    const tldrRegion = screen.getByRole('region', { name: 'TL;DR' });
+    expect(within(tldrRegion).getByText('strong margin expansion')).toHaveClass('tldr-key-box');
+    expect(within(tldrRegion).getByText('unbenchmarked annual multiple')).toHaveClass('tldr-key-box');
+    expect(within(tldrRegion).getByRole('button', { name: 'calc-rev123' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'TL;DR' })).not.toBeInTheDocument();
+  });
+
+  it('derives a framed TL;DR fallback for legacy reports without an explicit TL;DR section', () => {
+    const legacyReport = SAMPLE_REPORT.replace(/## TL;DR[\s\S]*?(?=## Executive summary)/, '');
+    render(<ResearchReportView markdown={legacyReport} />);
+
+    const tldrRegion = screen.getByRole('region', { name: 'TL;DR' });
+    expect(within(tldrRegion).getByText('accelerating revenue growth')).toHaveClass('tldr-key-box');
+    expect(within(tldrRegion).getByText('unbenchmarked valuation')).toHaveClass('tldr-key-box');
   });
 
   it('supports legacy comma-separated code evidence references and dismisses selection', () => {
