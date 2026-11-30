@@ -211,6 +211,8 @@ def test_baseline_receives_identical_captured_evidence_and_calculations(setup):
     assert "Quick (1-pass synthesis)" in single["report"]
     assert "## TL;DR" in single["report"]
     assert "> **TL;DR:**" in single["report"]
+    assert "## Warnings & context notes" in single["report"]
+    assert "Price-to-earnings ratio has no peer or forward benchmark" in single["report"]
     assert "Unavailable: this stage did not pass validation." not in single["report"]
 
 
@@ -501,6 +503,8 @@ def test_report_deduplicates_gaps_and_links_evidence_and_calculations(setup):
     assert "## TL;DR" in report
     assert "> **TL;DR:**" in report
     assert "> **Bottom line:**" in report
+    assert "## Warnings & context notes" in report
+    assert "Price-to-earnings ratio has no peer or forward benchmark" in report
     assert "(#ref-ev-" in report
     assert "(#ref-calc-" in report
     gaps_section = report.split("## Data gaps", 1)[1].split("## Sources and timestamps", 1)[0]
@@ -508,6 +512,21 @@ def test_report_deduplicates_gaps_and_links_evidence_and_calculations(setup):
     # Report stage distilled gaps are rendered instead of repeating every stage's raw gaps.
     assert len(gap_lines) == 1
     assert "Synthetic test data only" in gap_lines[0]
+
+
+def test_quick_research_compacts_evidence_for_model_while_preserving_trace_input(setup):
+    captured = []
+
+    class SpyQuickModel(FixtureModel):
+        def complete(self, stage, context, schema, tools):
+            captured.append(context["validated_prior"]["baseline_inputs"]["evidence"])
+            return super().complete(stage, context, schema, tools)
+
+    run, _ = execute(setup, model=SpyQuickModel(), strategy="single", symbol="AAPL")
+    assert len(captured) == 1
+    assert captured[0]
+    assert "source_url" not in captured[0][0]
+    assert run["stages"][0]["input"]["validated_prior"]["baseline_inputs"]["evidence"] == run["evidence"]
 
 
 def test_report_tldr_allows_omitted_field_and_rejects_digits(setup):

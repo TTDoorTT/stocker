@@ -149,6 +149,66 @@ def _extract_tldr(report_output: dict) -> str:
     return concise or summary
 
 
+def _build_warnings(run: dict, outputs: dict) -> list[str]:
+    """Generate plain-English warnings explaining missing benchmarks, delayed quotes, and accounting limits."""
+    warnings: list[str] = []
+    calcs_by_metric = {c["metric"]: c for c in run.get("calculations", [])}
+    evidence = run.get("evidence", [])
+    gaps = run.get("gaps", [])
+
+    pe_calc = calcs_by_metric.get("pe_annual")
+    if pe_calc and pe_calc.get("value") is not None:
+        pe_text = format_numeric_value(pe_calc["value"], pe_calc["unit"])
+        warnings.append(
+            f"**Price-to-earnings ratio has no peer or forward benchmark:** The P/E ratio (**{pe_text}**) "
+            "divides the latest stock price by last fiscal year's reported EPS. Because this run does not "
+            "include competitor multiples, historical P/E averages, or next-year analyst forecasts, there is "
+            "no built-in yardstick to compare it against."
+        )
+
+    estimates_out = outputs.get("estimates") or {}
+    if estimates_out.get("consensus_available") is False or any(
+        "consensus" in str(gap).lower() for gap in gaps
+    ):
+        warnings.append(
+            "**No licensed analyst consensus:** Wall Street forward forecasts and price targets are not "
+            "included. Any vendor earnings figures shown are adjusted/non-GAAP calendar records and cannot "
+            "be compared directly against SEC GAAP diluted EPS."
+        )
+
+    if run.get("mode") == "live":
+        price_ev = next((ev for ev in evidence if ev.get("field") == "price"), None)
+        if price_ev:
+            if price_ev.get("stale"):
+                warnings.append(
+                    "**Delayed and stale market price:** The captured quote is delayed and older than two "
+                    "business days, so it may not reflect current trading."
+                )
+            else:
+                warnings.append(
+                    "**Delayed market price:** The quote reflects the latest available provider "
+                    "closing/delayed price rather than a real-time exchange feed."
+                )
+
+    debt_fields = {"long_term_debt", "long_term_debt_current", "long_term_debt_noncurrent", "short_term_debt"}
+    if any(ev.get("field") in debt_fields for ev in evidence):
+        warnings.append(
+            "**Debt items are reported separately (no summed total debt):** Long-term debt, short-term "
+            "borrowings (such as commercial paper), and scheduled principal maturities follow their exact "
+            "SEC filing concepts instead of being summed into one total-debt figure."
+        )
+
+    ret_calc = calcs_by_metric.get("price_history_return")
+    if ret_calc and ret_calc.get("value") is not None:
+        ret_text = format_numeric_value(ret_calc["value"], ret_calc["unit"])
+        warnings.append(
+            f"**Close-to-close trailing return:** The trailing price return (**{ret_text}**) compares raw "
+            "closing prices and does not include dividends or split adjustments."
+        )
+
+    return warnings
+
+
 def render_report(run, outputs):
     sections = {
         "profile": "Company profile",
@@ -247,6 +307,12 @@ def render_report(run, outputs):
                 lines += ["### Invalidation conditions", ""]
                 lines += [f"- {text}" for text in output["invalidation_conditions"]]
                 lines.append("")
+
+    warnings = _build_warnings(run, outputs)
+    if warnings:
+        lines += ["## Warnings & context notes", ""]
+        lines += [f"- {item}" for item in warnings]
+        lines.append("")
 
     lines += [
         "## Deterministic calculations",

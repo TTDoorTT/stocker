@@ -19,5 +19,6 @@ Exact numeric binding and ID checklist:
 
 Scannable writing style (fast to read):
 - Keep every summary and narrative field short and punchy (at most two to three crisp sentences). Never write walls of text or repeat prior stages verbatim.
-- Highlight the most important takeaways in narrative fields with Markdown **bold** on one to three key phrases (still with zero digits), such as **accelerating revenue growth**, **thin short-term liquidity**, or **unbenchmarked annual multiple**.
+- Write in plain, direct investor English—avoid vague jargon such as "unbenchmarked annual earnings multiple" in summaries or TL;DR. State concrete factual takeaways (e.g., whether growth is accelerating, margins are high, liquidity is tight, or the price-to-earnings ratio is high/elevated/moderate based on the captured calculation) and leave methodology caveats to limitations/gaps.
+- Highlight the most important takeaways in narrative fields with Markdown **bold** on one to three key phrases (still with zero digits), such as **accelerating revenue growth**, **thin short-term liquidity**, or **high price-to-earnings ratio**.
 - Keep each claim.text to one short, direct phrase. Return at most three material claims and four material gaps. When no evidence is available, return an empty claims list and report missing data in gaps.

@@ -13,7 +13,12 @@ interface ResearchReportViewProps {
   markdown: string;
 }
 
-const COLLAPSIBLE_SECTIONS = new Set(['data gaps', 'deterministic calculations', 'sources and timestamps']);
+const COLLAPSIBLE_SECTIONS = new Set([
+  'warnings & context notes',
+  'data gaps',
+  'deterministic calculations',
+  'sources and timestamps',
+]);
 
 function isCollapsibleSection(title: string): boolean {
   return COLLAPSIBLE_SECTIONS.has(title.toLowerCase());
@@ -21,7 +26,7 @@ function isCollapsibleSection(title: string): boolean {
 
 function collapsibleItemCount(section: ReportSection): { count: number; unit: string } {
   const lower = section.title.toLowerCase();
-  if (lower === 'data gaps') {
+  if (lower === 'data gaps' || lower === 'warnings & context notes') {
     const count = section.blocks.reduce(
       (sum, block) => sum + (block.type === 'list' ? block.items.length : 0),
       0,
@@ -39,6 +44,7 @@ function shortJumpLabel(title: string): string {
   if (lower === 'company profile') return 'Profile';
   if (lower === 'financial performance') return 'Financials';
   if (lower === 'risks and counterevidence') return 'Risks';
+  if (lower === 'warnings & context notes') return 'Warnings';
   if (lower === 'deterministic calculations') return 'Calculations';
   if (lower === 'sources and timestamps') return 'Sources';
   return title;
@@ -198,7 +204,9 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
     }
 
     if (block.type === 'list') {
-      const isDataGaps = section.title.toLowerCase() === 'data gaps';
+      const lowerSection = section.title.toLowerCase();
+      const isDataGaps = lowerSection === 'data gaps';
+      const isWarnings = lowerSection === 'warnings & context notes';
       const isRiskList =
         prevBlock?.type === 'heading3' &&
         ['counterevidence', 'invalidation conditions', 'valuation limitations'].includes(
@@ -207,7 +215,7 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
       return (
         <ul
           key={idx}
-          className={`report-list${isDataGaps ? ' report-gap-list' : ''}${isRiskList ? ' report-caution-list' : ''}`}
+          className={`report-list${isDataGaps ? ' report-gap-list' : ''}${isWarnings ? ' report-warning-list' : ''}${isRiskList ? ' report-caution-list' : ''}`}
         >
           {block.items.map((item, itemIdx) => (
             <li key={itemIdx}>{renderInline(item)}</li>
@@ -343,9 +351,14 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
           if (isCollapsibleSection(section.title)) {
             const { count, unit } = collapsibleItemCount(section);
             const isOpen = Boolean(expandedAudit[lower]);
-            const isGaps = lower === 'data gaps';
+            const isWarnings = lower === 'warnings & context notes';
+            const isNotes = lower === 'data gaps' || isWarnings;
             return (
-              <section key={section.id} id={section.id} className="report-audit-section">
+              <section
+                key={section.id}
+                id={section.id}
+                className={`report-audit-section${isWarnings ? ' report-warning-section' : ''}`}
+              >
                 <button
                   type="button"
                   className="report-audit-toggle"
@@ -360,10 +373,10 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
                   </span>
                   <span className="report-audit-hint">
                     {isOpen
-                      ? isGaps
+                      ? isNotes
                         ? 'Hide ▴'
                         : 'Hide table ▴'
-                      : isGaps
+                      : isNotes
                         ? 'Expand ▾'
                         : 'Expand table or click any ref chip ▾'}
                   </span>
