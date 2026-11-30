@@ -56,6 +56,25 @@ def _compact_calculations(calculations: list[dict]) -> list[dict]:
     ]
 
 
+def _compact_baseline_evidence(evidence: list[dict]) -> list[dict]:
+    """Strip repeated URLs and timestamps from Quick Research model input; full provenance stays in run['evidence']."""
+    compact = []
+    for item in evidence:
+        row = {
+            "evidence_id": item["evidence_id"],
+            "field": item["field"],
+            "value": item["value"],
+            "unit": item["unit"],
+            "currency": item.get("currency"),
+            "period": item["period"],
+            "source_name": item.get("source_name"),
+        }
+        if item.get("stale"):
+            row["stale"] = True
+        compact.append(row)
+    return compact
+
+
 def new_run(symbol, settings, strategy="multi"):
     return {
         "run_id": str(uuid4()),
@@ -212,7 +231,21 @@ class ResearchOrchestrator:
                 )
                 save()
                 try:
-                    raw = model.complete(stage, context, SCHEMAS[stage].model_json_schema(), tools)
+                    model_context = context
+                    if run["strategy"] == "single" and "baseline_inputs" in prior:
+                        model_context = {
+                            **context,
+                            "validated_prior": {
+                                **prior,
+                                "baseline_inputs": {
+                                    "evidence": _compact_baseline_evidence(
+                                        prior["baseline_inputs"]["evidence"]
+                                    ),
+                                    "calculations": prior["baseline_inputs"]["calculations"],
+                                },
+                            },
+                        }
+                    raw = model.complete(stage, model_context, SCHEMAS[stage].model_json_schema(), tools)
                     self._check_cancelled()
                     if monotonic() - start >= self.settings.research_run_timeout:
                         raise ModelBudgetError("Run wall-clock budget exhausted")

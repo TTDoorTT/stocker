@@ -327,3 +327,22 @@
   background: rgba(18, 107, 84, 0.12);
   color: #0b3326;
 }
+
+:root[data-theme="light"] .report-warning-section {
+  border-color: #dec28f;
+  background: #fffaf0;
+}
+:root[data-theme="light"] .report-warning-section .report-audit-toggle {
+  background: #fdf3de;
+  color: #5a4116;
+}
+:root[data-theme="light"] .report-warning-section .report-audit-toggle:hover {
+  background: #faebcb;
+}
+:root[data-theme="light"] .report-warning-section .report-audit-count {
+  background: #f3dfba;
+  color: #664916;
+}
+:root[data-theme="light"] .report-warning-list li {
+  color: #4f3a18;
+}
