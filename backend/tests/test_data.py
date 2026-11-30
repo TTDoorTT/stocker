@@ -532,3 +532,45 @@ def test_interest_coverage_skips_stale_non_overlapping_interest_expense():
     )
     calcs = {c.metric: c for c in build_calculations(matched)}
     assert calcs["interest_coverage"].value == pytest.approx(15.0)
+
+
+def test_sec_extracts_short_term_debt_and_debt_maturity_schedule_facts():
+    def instant(val):
+        return {
+            "units": {
+                "USD": [
+                    {
+                        "end": "2026-09-26",
+                        "val": val,
+                        "filed": "2026-11-03",
+                        "form": "10-K",
+                        "fy": 2026,
+                        "accn": "0000320193-26-000001",
+                    }
+                ]
+            }
+        }
+
+    payload = {
+        "cik": 320193,
+        "facts": {
+            "us-gaap": {
+                "LongTermDebt": instant(78114000000),
+                "CommercialPaper": instant(1997000000),
+                "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths": instant(9991000000),
+                "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive": instant(45506000000),
+            }
+        },
+    }
+    facts = parse_sec_facts("AAPL", payload, datetime(2026, 11, 30, tzinfo=UTC))
+    by_field = {fact.field: fact for fact in facts}
+    assert set(by_field) == {
+        "long_term_debt",
+        "short_term_debt",
+        "debt_maturity_next_12m",
+        "debt_maturity_after_year_five",
+    }
+    assert by_field["short_term_debt"].value == 1997000000
+    assert by_field["debt_maturity_next_12m"].value == 9991000000
+    assert by_field["debt_maturity_after_year_five"].value == 45506000000
+    assert all(fact.statement == "balance" and fact.period_start is None for fact in facts)

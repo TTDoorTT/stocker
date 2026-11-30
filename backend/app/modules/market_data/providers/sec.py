@@ -30,6 +30,9 @@ def parse_sec_facts(symbol: str, data: dict, fetched_at: datetime, *, cached=Fal
         "long_term_debt": ["LongTermDebt"],
         "long_term_debt_current": ["LongTermDebtCurrent"],
         "long_term_debt_noncurrent": ["LongTermDebtNoncurrent"],
+        "short_term_debt": ["ShortTermBorrowings", "CommercialPaper", "ShortTermDebt"],
+        "debt_maturity_next_12m": ["LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths"],
+        "debt_maturity_after_year_five": ["LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive"],
     }
     balance_fields = {
         "cash",
@@ -40,6 +43,9 @@ def parse_sec_facts(symbol: str, data: dict, fetched_at: datetime, *, cached=Fal
         "long_term_debt",
         "long_term_debt_current",
         "long_term_debt_noncurrent",
+        "short_term_debt",
+        "debt_maturity_next_12m",
+        "debt_maturity_after_year_five",
     }
     cashflow_fields = {"cashflow", "capex"}
     facts = []
