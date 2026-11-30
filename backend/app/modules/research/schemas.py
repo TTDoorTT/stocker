@@ -63,6 +63,7 @@ class RiskOutput(StageBase):
 class ReportOutput(StageBase):
     stage: Literal["report"]
     executive_summary: str
+    tldr: str | None = Field(default=None, max_length=600)
 
 
 StageOutput = Annotated[

@@ -209,6 +209,8 @@ def test_baseline_receives_identical_captured_evidence_and_calculations(setup):
     assert single["status"] == "incomplete"
     assert "# AAPL — Quick Research Brief" in single["report"]
     assert "Quick (1-pass synthesis)" in single["report"]
+    assert "## TL;DR" in single["report"]
+    assert "> **TL;DR:**" in single["report"]
     assert "Unavailable: this stage did not pass validation." not in single["report"]
 
 
@@ -496,6 +498,8 @@ def test_research_captures_price_history_return_scope_records_and_filters_ui_foo
 def test_report_deduplicates_gaps_and_links_evidence_and_calculations(setup):
     run, _ = execute(setup, symbol="AAPL")
     report = run["report"]
+    assert "## TL;DR" in report
+    assert "> **TL;DR:**" in report
     assert "> **Bottom line:**" in report
     assert "(#ref-ev-" in report
     assert "(#ref-calc-" in report
@@ -504,6 +508,21 @@ def test_report_deduplicates_gaps_and_links_evidence_and_calculations(setup):
     # Report stage distilled gaps are rendered instead of repeating every stage's raw gaps.
     assert len(gap_lines) == 1
     assert "Synthetic test data only" in gap_lines[0]
+
+
+def test_report_tldr_allows_omitted_field_and_rejects_digits(setup):
+    from copy import deepcopy
+
+    run, _ = execute(setup, symbol="AAPL")
+    report_output = deepcopy(run["stages"][-1]["output"])
+    omitted = deepcopy(report_output)
+    omitted.pop("tldr", None)
+    assert validate_output("report", omitted, run["evidence"], run["calculations"])["tldr"] is None
+
+    numeric_tldr = deepcopy(report_output)
+    numeric_tldr["tldr"] = "Revenue climbed 15 percent year over year."
+    with pytest.raises(ValueError, match="Numeric prose is forbidden"):
+        validate_output("report", numeric_tldr, run["evidence"], run["calculations"])
 
 
 def test_model_client_omits_tools_payload_when_tool_definitions_empty(monkeypatch):

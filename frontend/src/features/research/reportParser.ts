@@ -283,3 +283,56 @@ export function parseInlineTokens(text: string, options: { allowRefButtons?: boo
 
   return tokens;
 }
+
+export function isTldrSectionTitle(title: string): boolean {
+  const lower = title.trim().toLowerCase();
+  return lower === 'tl;dr' || lower === 'tldr';
+}
+
+function stripLeadingLabel(text: string, labelPattern: RegExp): string {
+  return text.replace(labelPattern, '').trim();
+}
+
+function firstTwoSentences(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const sentences = trimmed.match(/[^.!?]+(?:[.!?]+|$)/g);
+  if (!sentences || sentences.length <= 2) return trimmed;
+  return sentences
+    .slice(0, 2)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function extractReportTldr(parsed: ParsedReport): string | null {
+  const explicitSection = parsed.sections.find((section) => isTldrSectionTitle(section.title));
+  if (explicitSection) {
+    for (const block of explicitSection.blocks) {
+      if (block.type === 'blockquote') {
+        const cleaned = stripLeadingLabel(block.lines.join(' '), /^(?:\*\*)?TL;DR:?(?:\*\*)?\s*/i);
+        if (cleaned) return cleaned;
+      } else if (block.type === 'paragraph') {
+        const cleaned = stripLeadingLabel(block.text, /^(?:\*\*)?TL;DR:?(?:\*\*)?\s*/i);
+        if (cleaned) return cleaned;
+      }
+    }
+  }
+
+  const execSection = parsed.sections.find(
+    (section) => section.title.trim().toLowerCase() === 'executive summary',
+  );
+  if (execSection) {
+    for (const block of execSection.blocks) {
+      if (block.type === 'blockquote') {
+        const cleaned = stripLeadingLabel(block.lines.join(' '), /^(?:\*\*)?Bottom line:?(?:\*\*)?\s*/i);
+        if (cleaned) return firstTwoSentences(cleaned);
+      } else if (block.type === 'paragraph') {
+        const cleaned = block.text.trim();
+        if (cleaned) return firstTwoSentences(cleaned);
+      }
+    }
+  }
+
+  return null;
+}

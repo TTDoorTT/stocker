@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  extractReportTldr,
   extractRowRefId,
+  isTldrSectionTitle,
   parseInlineTokens,
   parseReportMarkdown,
   type ReportBlock,
@@ -61,6 +63,11 @@ function escapeSelector(value: string): string {
 
 export function ResearchReportView({ markdown }: ResearchReportViewProps) {
   const parsed = useMemo(() => parseReportMarkdown(markdown), [markdown]);
+  const tldrText = useMemo(() => extractReportTldr(parsed), [parsed]);
+  const bodySections = useMemo(
+    () => parsed.sections.filter((section) => !isTldrSectionTitle(section.title)),
+    [parsed],
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   const returnElementRef = useRef<HTMLElement | null>(null);
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
@@ -115,13 +122,18 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
     });
   }
 
-  function renderInline(text: string, allowRefButtons = true, excludeRefId?: string | null) {
+  function renderInline(
+    text: string,
+    allowRefButtons = true,
+    excludeRefId?: string | null,
+    boxedBold = false,
+  ) {
     const tokens = parseInlineTokens(text, { allowRefButtons });
     return tokens.map((token, idx) => {
       if (token.type === 'text') return <Fragment key={idx}>{token.text}</Fragment>;
       if (token.type === 'bold') {
         return (
-          <strong key={idx} className="report-highlight-text">
+          <strong key={idx} className={boxedBold ? 'tldr-key-box' : 'report-highlight-text'}>
             {token.text}
           </strong>
         );
@@ -300,9 +312,19 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
         ))}
       </div>
 
-      {parsed.sections.length > 1 && (
+      {tldrText && (
+        <section className="report-tldr-card" aria-label="TL;DR">
+          <div className="report-tldr-header">
+            <span className="report-tldr-badge">TL;DR</span>
+            <span className="report-tldr-sub">Quick takeaway</span>
+          </div>
+          <p className="report-tldr-body">{renderInline(tldrText, true, null, true)}</p>
+        </section>
+      )}
+
+      {bodySections.length > 1 && (
         <nav className="report-jump-bar" aria-label="Report sections">
-          {parsed.sections.map((section) => (
+          {bodySections.map((section) => (
             <button
               key={section.id}
               type="button"
@@ -316,7 +338,7 @@ export function ResearchReportView({ markdown }: ResearchReportViewProps) {
       )}
 
       <div className="report-sections">
-        {parsed.sections.map((section) => {
+        {bodySections.map((section) => {
           const lower = section.title.toLowerCase();
           if (isCollapsibleSection(section.title)) {
             const { count, unit } = collapsibleItemCount(section);
